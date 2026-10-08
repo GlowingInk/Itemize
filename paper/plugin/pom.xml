@@ -28,15 +28,19 @@
               <relocations>
                 <relocation>
                   <pattern>org.bstats</pattern>
-                  <shadedPattern>ink.glowing.itemize.util.metrics</shadedPattern>
+                  <shadedPattern>ink.glowing.itemize.lib.metrics</shadedPattern>
                 </relocation>
                 <relocation>
                   <pattern>ink.glowing.text</pattern>
-                  <shadedPattern>ink.glowing.itemize.util.text</shadedPattern>
+                  <shadedPattern>ink.glowing.itemize.lib.text</shadedPattern>
+                </relocation>
+                <relocation>
+                  <pattern>ink.glowing.utils</pattern>
+                  <shadedPattern>ink.glowing.itemize.lib.utils</shadedPattern>
                 </relocation>
                 <relocation>
                   <pattern>io.papermc.papertrail</pattern>
-                  <shadedPattern>ink.glowing.itemize.paper.spigot</shadedPattern>
+                  <shadedPattern>ink.glowing.itemize.paper.lib.spigot</shadedPattern>
                 </relocation>
               </relocations>
               <createDependencyReducedPom>false</createDependencyReducedPom>
@@ -56,13 +60,6 @@
     </plugins>
   </build>
 
-  <repositories>
-    <repository>
-      <id>glowing-ink</id>
-      <url>https://repo.glowing.ink/releases</url>
-    </repository>
-  </repositories>
-
   <dependencies>
     <dependency>
       <groupId>ink.glowing.itemize</groupId>
@@ -78,9 +75,9 @@
     </dependency>
 
     <dependency>
-      <groupId>ink.glowing</groupId>
+      <groupId>ink.glowing.text</groupId>
       <artifactId>inkymessage</artifactId>
-      <version>0.11.0</version>
+      <version>0.13.0</version>
       <scope>compile</scope>
       <optional>true</optional>
     </dependency>

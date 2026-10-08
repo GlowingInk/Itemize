@@ -22,6 +22,10 @@
       <id>papermc</id>
       <url>https://repo.papermc.io/repository/maven-public/</url>
     </repository>
+    <repository>
+      <id>glowing-ink</id>
+      <url>https://repo.glowing.ink/releases</url>
+    </repository>
   </repositories>
 
   <dependencies>
@@ -36,6 +40,14 @@
       <artifactId>itemize-common</artifactId>
       <version>${project.version}</version>
       <scope>compile</scope>
+    </dependency>
+
+    <dependency>
+      <groupId>ink.glowing.utils</groupId>
+      <artifactId>inkyutils</artifactId>
+      <version>0.2.0</version>
+      <scope>compile</scope>
+      <optional>true</optional>
     </dependency>
   </dependencies>
 </project>
