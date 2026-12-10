@@ -6,7 +6,7 @@
   <parent>
     <groupId>ink.glowing.itemize</groupId>
     <artifactId>itemize-root</artifactId>
-    <version>0.2.0</version>
+    <version>0.2.1</version>
   </parent>
   <packaging>pom</packaging>
   <modules>

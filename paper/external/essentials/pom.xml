@@ -6,7 +6,7 @@
   <parent>
     <groupId>ink.glowing.itemize</groupId>
     <artifactId>itemize-paper-external</artifactId>
-    <version>0.2.0</version>
+    <version>0.2.1</version>
   </parent>
 
   <artifactId>itemize-paper-essentials</artifactId>

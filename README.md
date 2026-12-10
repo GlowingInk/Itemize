@@ -123,7 +123,7 @@ Add to dependencies
 <dependency>
     <groupId>ink.glowing.itemize</groupId>
     <artifactId>itemize-api</artifactId>
-    <version>0.2.0</version>
+    <version>0.2.1</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -138,6 +138,6 @@ repositories {
 }
 
 dependencies {
-    compileOnly("ink.glowing.itemize:itemize-api:0.2.0")
+    compileOnly("ink.glowing.itemize:itemize-api:0.2.1")
 }
 ```
