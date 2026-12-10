@@ -2,7 +2,6 @@ package ink.glowing.itemize.paper.item;
 
 import ink.glowing.itemize.Itemize;
 import ink.glowing.itemize.Resolver;
-import ink.glowing.utils.rng.RngUtils;
 import ink.glowing.utils.rng.weight.WeightedPicker;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
@@ -48,7 +47,7 @@ public class RandomItemResolver extends ConfigItemResolver<RandomItemResolver.Ra
             return null;
         }
         WeightedPicker<Supplier<ItemStack>> picker = composer.finish();
-        return () -> picker.next(RngUtils.threadRandom()).get();
+        return () -> picker.next().get();
     }
 
     private void addItem(

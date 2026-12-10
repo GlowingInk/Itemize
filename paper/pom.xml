@@ -44,8 +44,8 @@
 
     <dependency>
       <groupId>ink.glowing.utils</groupId>
-      <artifactId>inkyutils</artifactId>
-      <version>0.2.0</version>
+      <artifactId>inkyutils-common</artifactId>
+      <version>0.7.0</version>
       <scope>compile</scope>
       <optional>true</optional>
     </dependency>

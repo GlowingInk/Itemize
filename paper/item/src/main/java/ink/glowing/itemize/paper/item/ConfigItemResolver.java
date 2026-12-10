@@ -126,7 +126,7 @@ public abstract class ConfigItemResolver<E> extends ItemResolver {
         }
         return min == max
                 ? () -> min
-                : () -> (int) RngUtils.threadRandom().nextLong(min, (long) max + 1);
+                : () -> (int) RngUtils.inRange(min, (long) max + 1);
     }
 
     protected void warn(@NotNull String message) {

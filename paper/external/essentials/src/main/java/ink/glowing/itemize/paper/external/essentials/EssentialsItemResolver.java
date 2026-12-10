@@ -5,6 +5,7 @@ import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.MetaItemStack;
 import ink.glowing.itemize.Itemize;
 import ink.glowing.itemize.paper.item.ItemResolver;
+import ink.glowing.utils.num.NumberUtils;
 import net.ess3.api.IItemDb;
 import org.bukkit.Server;
 import org.bukkit.inventory.ItemStack;
@@ -42,7 +43,7 @@ public final class EssentialsItemResolver extends ItemResolver {
                 return item;
             }
 
-            int amount = Integer.parseInt(split[1]);
+            int amount = NumberUtils.parseInt(split[1], -1);
             if (amount <= 0) return null;
             if (item.getType().isAir()) {
                 return split.length == 2 ? item : null;
