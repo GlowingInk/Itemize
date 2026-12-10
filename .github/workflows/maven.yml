@@ -2,33 +2,26 @@ name: Java CI
 
 on:
   push:
-    branches:
-      - master
+    branches: [master]
 
 jobs:
   build:
-
     if: "! contains(toJSON(github.event.commits.*.message), '[SKIP-CI]')"
 
     runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@main
-
-      - name: Setup Maven Action
-        uses: s4u/setup-maven-action@main
-
       - name: Set up JDK
         uses: actions/setup-java@main
         with:
           distribution: 'temurin'
           java-version: '25'
+          cache: 'maven'
           server-id: glowing-ink
-          server-username: MAVEN_USERNAME
-          server-password: MAVEN_PASSWORD
-          cache: maven
-
-      - name: Build and publish package
+          server-username-env-var: MAVEN_USERNAME
+          server-password-env-var: MAVEN_PASSWORD
+      - name: Publish package
         run: mvn --batch-mode deploy
         env:
           MAVEN_USERNAME: ${{ secrets.REPO_USERNAME }}
