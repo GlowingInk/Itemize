@@ -9,8 +9,11 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import ink.glowing.itemize.Itemize;
 import ink.glowing.itemize.Resolver;
 import ink.glowing.itemize.paper.ItemizePaper;
+import ink.glowing.itemize.paper.item.BukkitItemResolver;
+import ink.glowing.text.InkyMessage;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import io.papermc.paper.command.brigadier.argument.range.IntegerRangeProvider;
@@ -31,6 +34,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.configurate.ConfigurateException;
 
+import java.io.IOException;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -66,6 +71,7 @@ public class ItemizeCommand {
         registerItemAction(itemCmd, "give", this::itemGiveArg);
         registerItemAction(itemCmd, "fill", this::itemFillArg);
         registerItemAction(itemCmd, "put", this::itemPutArg);
+        registerItemAction(itemCmd, "save", isPlayer(), this::itemSaveArg);
 
         dispatcher.register(literal("itemize")
                 .requires(hasPermission("itemize.command"))
@@ -125,6 +131,7 @@ public class ItemizeCommand {
             sendInky(sender, "&[&a/itemize item give <player> <key> <value>](click:suggest /itemize item give )&7- resolve and give item");
             sendInky(sender, "&[&a/itemize item fill <world> <position> <key> <value>](click:suggest /itemize item fill )&7- fill a block using resolver");
             sendInky(sender, "&[&a/itemize item put <world> <position> <slots|add> <key> <value>](click:suggest /itemize item put )&7- put an item into a block using resolver");
+            sendInky(sender, "&[&a/itemize item save <name>](click:suggest /itemize item save )&7- save held item to item-bukkit.yml");
             sendInky(sender, "&[&7&o(add \"s\" before action subcommand to disable text output)](hover:text &fE.g. /itemize item sget vanilla diamond)");
         });
     }
@@ -292,6 +299,62 @@ public class ItemizeCommand {
                 }
             });
         });
+    }
+
+    private RequiredArgumentBuilder<CommandSourceStack, ?> itemSaveArg(boolean output) {
+        return argument("name", greedyString())
+                .suggests((_, builder) -> {
+                    BukkitItemResolver resolver = getBukkitResolver();
+                    if (resolver != null) {
+                        String remaining = builder.getRemainingLowerCase();
+                        for (String key : resolver.keys()) {
+                            if (key.toLowerCase(Locale.ROOT).startsWith(remaining)) builder.suggest(key);
+                        }
+                    }
+                    return builder.buildFuture();
+                })
+                .executes(itemSave(output));
+    }
+
+    private Command<CommandSourceStack> itemSave(boolean output) {
+        return node((context, sender) -> {
+            if (!(sender instanceof Player player)) {
+                sendError(sender, "Only players can use this command", output);
+                return;
+            }
+            BukkitItemResolver bukkitResolver = getBukkitResolver();
+            if (bukkitResolver == null) {
+                sendError(sender, "Bukkit item resolver is not registered", output);
+                return;
+            }
+            String name = context.getArgument("name", String.class).trim();
+            if (BukkitItemResolver.isInvalidKey(name)) {
+                sendError(sender, "Invalid item name '" + InkyMessage.escape(name) + "'", output);
+                return;
+            }
+            player.getScheduler().run(itemizePlugin, (_) -> {
+                ItemStack item = player.getInventory().getItemInMainHand();
+                if (item.isEmpty()) {
+                    sendError(player, "Hold an item in your main hand", output);
+                    return;
+                }
+                ItemStack copy = item.clone();
+                try {
+                    boolean replaced = bukkitResolver.save(name, copy);
+                    String verb = replaced ? "Updated" : "Saved";
+                    sendFine(player, verb + " &{lang:" + copy.translationKey() + "} x " + copy.getAmount() + " as '&f" + InkyMessage.escape(name) + "&r'", output);
+                } catch (IOException ex) {
+                    sendError(player, "Couldn't save item to item-bukkit.yml, see console logs", output);
+                    itemizePlugin.getLogger().log(Level.SEVERE, "Couldn't save item '" + name + "' to item-bukkit.yml", ex);
+                }
+            }, null);
+        });
+    }
+
+    private @Nullable BukkitItemResolver getBukkitResolver() {
+        return itemizePlugin.items().getResolver(Itemize.itemizeKey("bukkit")) instanceof BukkitItemResolver resolver
+                ? resolver
+                : null;
     }
 
     private @Nullable Supplier<@Nullable ItemStack> resolveItemSupplier(

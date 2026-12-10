@@ -4,6 +4,7 @@ import ink.glowing.itemize.Itemize;
 import ink.glowing.itemize.ResolvingChief;
 import ink.glowing.itemize.SimpleItemize;
 import ink.glowing.itemize.paper.external.essentials.EssentialsItemResolver;
+import ink.glowing.itemize.paper.item.BukkitItemResolver;
 import ink.glowing.itemize.paper.item.RandomItemResolver;
 import ink.glowing.itemize.paper.item.RedirectItemResolver;
 import ink.glowing.itemize.paper.item.VanillaItemResolver;
@@ -85,6 +86,7 @@ public class ItemizePaper extends JavaPlugin implements Itemize.Platform {
 
     private void registerItemResolvers() {
         this.itemChief.addResolver(new VanillaItemResolver(getServer()));
+        this.itemChief.addResolver(new BukkitItemResolver(itemize));
         this.itemChief.addResolver(new RedirectItemResolver(itemize));
         this.itemChief.addResolver(new RandomItemResolver(itemize));
     }

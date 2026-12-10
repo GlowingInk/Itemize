@@ -7,11 +7,12 @@ Java 25 Paper plugin and library for converting `String` data into typed objects
 Itemize runs on Paper 26.3+ servers, providing `/itemize` commands, built-in `ItemStack` and `Component` resolvers, and optional plugin integrations.
 
 #### Commands
-All action subcommands also have a silent `s`-prefixed variant (`sget`, `sgive`, `sfill`, `sput`) that suppresses chat output.
+All action subcommands also have a silent `s`-prefixed variant (`sget`, `sgive`, `sfill`, `sput`, `ssave`) that suppresses chat output.
 ```text
 /itemize item get vanilla diamond
 /itemize item give @a redirect cool-item
 /itemize item put world 0 64 0 0..8 random example-group
+/itemize item save my-sword
 ```
 
 - `/itemize help` - basic plugin info (`itemize.command`)
@@ -21,6 +22,7 @@ All action subcommands also have a silent `s`-prefixed variant (`sget`, `sgive`,
 - `/itemize item give <player> <key> <value>` - resolve and give items to matching players (`itemize.command.item.give`)
 - `/itemize item fill <world> <position> <key> <value>` - fill every slot of a block inventory (`itemize.command.item.fill`)
 - `/itemize item put <world> <position> <slots|add> <key> <value>` - place items into a slot range or add them to a block inventory (`itemize.command.item.put`)
+- `/itemize item save <name>` - save the item in your main hand into `item-bukkit.yml` (`itemize.command.item.save`)
 
 #### `itemize:vanilla`
 Resolves vanilla materials, data components, and stack sizes via `<key>[components] [amount]`:
@@ -30,6 +32,9 @@ minecraft:diamond_sword[custom_name='"Excalibur"'] 1
 air
 ```
 Non-item materials and non-positive amounts return `null`; air resolves to `ItemStack.empty()`.
+
+#### `itemize:bukkit` (`item-bukkit.yml`)
+Stores and resolves `ItemStack` entries serialized using Bukkit's `YamlConfiguration` format. Items can be saved directly in-game via `/itemize item save <name>` (supporting dot-separated sections) and immediately resolved via `itemize:bukkit <name>`.
 
 #### `itemize:redirect` (`item-redirects.yml`)
 Defines named aliases pointing to other item resolvers, with an optional fixed or ranged `override-amount` (`min-max`):
@@ -118,7 +123,7 @@ Add to dependencies
 <dependency>
     <groupId>ink.glowing.itemize</groupId>
     <artifactId>itemize-api</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -133,6 +138,6 @@ repositories {
 }
 
 dependencies {
-    compileOnly("ink.glowing.itemize:itemize-api:0.1.0")
+    compileOnly("ink.glowing.itemize:itemize-api:0.2.0")
 }
 ```
