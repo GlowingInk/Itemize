@@ -19,7 +19,7 @@ public class ItemizePaperLoader implements PluginLoader {
                 new DefaultArtifact("org.spongepowered:configurate-yaml:4.2.0"), null)
         );
         resolver.addRepository(new RemoteRepository.Builder(
-                "central", "default", "https://repo1.maven.org/maven2/"
+                "central", "default", MavenLibraryResolver.MAVEN_CENTRAL_DEFAULT_MIRROR
         ).build());
         classpathBuilder.addLibrary(resolver);
     }

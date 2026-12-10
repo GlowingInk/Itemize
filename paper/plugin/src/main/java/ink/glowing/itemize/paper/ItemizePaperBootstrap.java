@@ -13,7 +13,7 @@ import org.jetbrains.annotations.NotNull;
 @SuppressWarnings("UnstableApiUsage")
 @ApiStatus.Internal
 public class ItemizePaperBootstrap implements PluginBootstrap {
-    private ItemizePaper itemizePlugin;
+    private volatile ItemizePaper itemizePlugin;
 
     @Override
     public @NotNull JavaPlugin createPlugin(@NotNull PluginProviderContext context) {
@@ -25,7 +25,7 @@ public class ItemizePaperBootstrap implements PluginBootstrap {
         LifecycleEventManager<@NotNull BootstrapContext> manager = bootContext.getLifecycleManager();
         manager.registerEventHandler(
                 LifecycleEvents.COMMANDS,
-                event -> new ItemizeCommand(itemizePlugin).register(event.registrar())
+                event -> new ItemizeCommand(() -> itemizePlugin).register(event.registrar())
         );
     }
 }

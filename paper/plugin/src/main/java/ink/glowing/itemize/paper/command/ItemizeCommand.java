@@ -36,6 +36,7 @@ import org.spongepowered.configurate.ConfigurateException;
 
 import java.io.IOException;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -53,12 +54,16 @@ import static io.papermc.paper.command.brigadier.argument.ArgumentTypes.*;
 @SuppressWarnings("UnstableApiUsage")
 @ApiStatus.Internal
 public class ItemizeCommand {
-    private final ItemizePaper itemizePlugin;
+    private final Supplier<ItemizePaper> itemizePlugin;
     private final ItemizeChiefKeyArgument itemKeyArg;
 
-    public ItemizeCommand(@NotNull ItemizePaper itemizePlugin) {
+    public ItemizeCommand(@NotNull Supplier<ItemizePaper> itemizePlugin) {
         this.itemizePlugin = itemizePlugin;
-        this.itemKeyArg = new ItemizeChiefKeyArgument(itemizePlugin.items());
+        this.itemKeyArg = new ItemizeChiefKeyArgument(() -> plugin().items());
+    }
+
+    private ItemizePaper plugin() {
+        return Objects.requireNonNull(itemizePlugin.get(), "Itemize plugin is not initialized yet");
     }
 
     public void register(@NotNull Commands dispatcher) {
@@ -106,19 +111,20 @@ public class ItemizeCommand {
 
     private Command<CommandSourceStack> help() {
         return node((_, sender) -> {
-            sendInky(sender, "&6&lItemize " + itemizePlugin.getPluginMeta().getVersion());
+            sendInky(sender, "&6&lItemize " + plugin().getPluginMeta().getVersion());
             sendInky(sender, "&[&a/itemize item](click:suggest /itemize item) &7- item resolver subcommand");
         });
     }
 
     private Command<CommandSourceStack> reload() {
         return node((_, sender) -> {
+            ItemizePaper plugin = plugin();
             try {
-                itemizePlugin.getItemize().reload();
+                plugin.getItemize().reload();
                 sendFine(sender, "Reloaded Itemize", true);
             } catch (ConfigurateException e) {
                 sendError(sender, "Couldn't reload the plugin, see console logs", true);
-                itemizePlugin.getLogger().log(Level.SEVERE, "Couldn't reload the plugin", e);
+                plugin.getLogger().log(Level.SEVERE, "Couldn't reload the plugin", e);
             }
         });
     }
@@ -138,7 +144,7 @@ public class ItemizeCommand {
 
     private Command<CommandSourceStack> itemList() {
         return node((_, sender) -> {
-            var chief = itemizePlugin.items();
+            var chief = plugin().items();
             sendInky(sender, "&6&lItem Resolvers (" + chief.resolversCount() + ")");
             chief.forEachResolver((key, _) -> sendInky(sender, "&7- &a" + key));
         });
@@ -163,7 +169,7 @@ public class ItemizeCommand {
                 sendError(sender, "Resolver couldn't generate item", output);
                 return;
             }
-            player.getScheduler().run(itemizePlugin, (_) -> {
+            player.getScheduler().run(plugin(), (_) -> {
                 var leftover = player.getInventory().addItem(item);
                 if (leftover.isEmpty()) {
                     sendFine(player, "Gave &{lang:" + item.translationKey() + "} x " + item.getAmount(), output);
@@ -200,9 +206,10 @@ public class ItemizeCommand {
                     sendFine(sender, "Gave items to " + succeeded.get() + " players", output);
                 }
             };
+            ItemizePaper plugin = plugin();
             for (Player player : players) {
                 player.getScheduler().run(
-                        itemizePlugin,
+                        plugin,
                         (_) -> {
                             ItemStack item = supplier.get();
                             if (item != null) {
@@ -332,7 +339,8 @@ public class ItemizeCommand {
                 sendError(sender, "Invalid item name '" + InkyMessage.escape(name) + "'", output);
                 return;
             }
-            player.getScheduler().run(itemizePlugin, (_) -> {
+            ItemizePaper plugin = plugin();
+            player.getScheduler().run(plugin, (_) -> {
                 ItemStack item = player.getInventory().getItemInMainHand();
                 if (item.isEmpty()) {
                     sendError(player, "Hold an item in your main hand", output);
@@ -345,14 +353,14 @@ public class ItemizeCommand {
                     sendFine(player, verb + " &{lang:" + copy.translationKey() + "} x " + copy.getAmount() + " as '&f" + InkyMessage.escape(name) + "&r'", output);
                 } catch (IOException ex) {
                     sendError(player, "Couldn't save item to item-bukkit.yml, see console logs", output);
-                    itemizePlugin.getLogger().log(Level.SEVERE, "Couldn't save item '" + name + "' to item-bukkit.yml", ex);
+                    plugin.getLogger().log(Level.SEVERE, "Couldn't save item '" + name + "' to item-bukkit.yml", ex);
                 }
             }, null);
         });
     }
 
     private @Nullable BukkitItemResolver getBukkitResolver() {
-        return itemizePlugin.items().getResolver(Itemize.itemizeKey("bukkit")) instanceof BukkitItemResolver resolver
+        return plugin().items().getResolver(Itemize.itemizeKey("bukkit")) instanceof BukkitItemResolver resolver
                 ? resolver
                 : null;
     }
@@ -362,12 +370,13 @@ public class ItemizeCommand {
             CommandSender sender,
             boolean output
     ) {
+        ItemizePaper plugin = plugin();
         Key key = context.getArgument("key", Key.class);
-        if (!itemizePlugin.items().hasResolver(key)) {
+        if (!plugin.items().hasResolver(key)) {
             sendError(sender, "Unable to get item - no resolvers with the key &n" + key, output);
             return null;
         }
-        Supplier<ItemStack> supplier = itemizePlugin.items().resolvingSupplier(key, context.getArgument("params", String.class));
+        Supplier<ItemStack> supplier = plugin.items().resolvingSupplier(key, context.getArgument("params", String.class));
         if (supplier == null || supplier == Resolver.EMPTY_SUPPLIER) {
             sendError(sender, "Resolver couldn't generate item", output);
             return null;
@@ -381,10 +390,11 @@ public class ItemizeCommand {
             boolean output,
             Consumer<Inventory> action
     ) throws CommandSyntaxException {
+        ItemizePaper plugin = plugin();
         World world = context.getArgument("world", World.class);
         BlockPosition position = context.getArgument("position", BlockPositionResolver.class).resolve(context.getSource());
-        itemizePlugin.getServer().getRegionScheduler().execute(
-                itemizePlugin,
+        plugin.getServer().getRegionScheduler().execute(
+                plugin,
                 world,
                 position.blockX() >> 4,
                 position.blockZ() >> 4,
