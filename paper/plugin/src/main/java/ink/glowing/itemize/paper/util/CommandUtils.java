@@ -11,7 +11,6 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.function.Predicate;
 
-@SuppressWarnings("UnstableApiUsage")
 public final class CommandUtils {
     private CommandUtils() { }
 

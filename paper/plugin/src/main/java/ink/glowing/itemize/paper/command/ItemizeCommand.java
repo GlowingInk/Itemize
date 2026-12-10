@@ -1,10 +1,19 @@
 package ink.glowing.itemize.paper.command;
 
+import com.google.common.collect.ContiguousSet;
+import com.google.common.collect.DiscreteDomain;
+import com.google.common.collect.Range;
 import com.mojang.brigadier.Command;
+import com.mojang.brigadier.builder.ArgumentBuilder;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import ink.glowing.itemize.Resolver;
 import ink.glowing.itemize.paper.ItemizePaper;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
+import io.papermc.paper.command.brigadier.argument.range.IntegerRangeProvider;
 import io.papermc.paper.command.brigadier.argument.resolvers.BlockPositionResolver;
 import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSelectorArgumentResolver;
 import io.papermc.paper.math.BlockPosition;
@@ -12,21 +21,25 @@ import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.key.Key;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.spongepowered.configurate.ConfigurateException;
 
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 
-import static com.mojang.brigadier.arguments.IntegerArgumentType.integer;
 import static com.mojang.brigadier.arguments.StringArgumentType.greedyString;
-import static ink.glowing.itemize.paper.util.CommandUtils.hasPermission;
-import static ink.glowing.itemize.paper.util.CommandUtils.node;
+import static ink.glowing.itemize.paper.util.CommandUtils.*;
 import static ink.glowing.text.InkyMessage.inkyMessage;
 import static io.papermc.paper.command.brigadier.Commands.argument;
 import static io.papermc.paper.command.brigadier.Commands.literal;
@@ -44,6 +57,16 @@ public class ItemizeCommand {
     }
 
     public void register(@NotNull Commands dispatcher) {
+        var itemCmd = literal("item")
+                .requires(hasPermission("itemize.command.item"))
+                .executes(itemHelp())
+                .then(literal("help").executes(itemHelp()))
+                .then(literal("list").executes(itemList()));
+        registerItemAction(itemCmd, "get", isPlayer(), output -> itemArg(itemGet(output)));
+        registerItemAction(itemCmd, "give", this::itemGiveArg);
+        registerItemAction(itemCmd, "fill", this::itemFillArg);
+        registerItemAction(itemCmd, "put", this::itemPutArg);
+
         dispatcher.register(literal("itemize")
                 .requires(hasPermission("itemize.command"))
                 .executes(help())
@@ -51,20 +74,28 @@ public class ItemizeCommand {
                 .then(literal("reload")
                         .requires(hasPermission("itemize.command.reload"))
                         .executes(reload()))
-                .then(literal("item")
-                        .requires(hasPermission("itemize.command.item"))
-                        .executes(itemHelp())
-                        .then(literal("help").executes(itemHelp()))
-                        .then(literal("list").executes(node((_, s) -> s.sendMessage("TODO")))) // TODO
-                        .then(literal("get").then(itemArg("get", itemGet(true))))
-                        .then(literal("sget").then(itemArg("sget", itemGet(false))))
-                        .then(literal("give").then(itemGiveArg(true)))
-                        .then(literal("sgive").then(itemGiveArg(false)))
-                        .then(literal("fill").then(itemFillArg(true)))
-                        .then(literal("sfill").then(itemFillArg(false)))
-                        .then(literal("put").then(itemPutArg(true))) // TODO Slots
-                        .then(literal("sput").then(itemPutArg(false))))
+                .then(itemCmd)
                 .build());
+    }
+
+    private void registerItemAction(
+            LiteralArgumentBuilder<CommandSourceStack> parent,
+            String name,
+            Function<Boolean, ArgumentBuilder<CommandSourceStack, ?>> argFactory
+    ) {
+        registerItemAction(parent, name, null, argFactory);
+    }
+
+    private void registerItemAction(
+            LiteralArgumentBuilder<CommandSourceStack> parent,
+            String name,
+            @Nullable Predicate<CommandSourceStack> extraRequirement,
+            Function<Boolean, ArgumentBuilder<CommandSourceStack, ?>> argFactory
+    ) {
+        Predicate<CommandSourceStack> requirement = hasPermission("itemize.command.item." + name);
+        if (extraRequirement != null) requirement = requirement.and(extraRequirement);
+        parent.then(literal(name).requires(requirement).then(argFactory.apply(true)));
+        parent.then(literal("s" + name).requires(requirement).then(argFactory.apply(false)));
     }
 
     private Command<CommandSourceStack> help() {
@@ -78,6 +109,7 @@ public class ItemizeCommand {
         return node((_, sender) -> {
             try {
                 itemizePlugin.getItemize().reload();
+                sendFine(sender, "Reloaded Itemize", true);
             } catch (ConfigurateException e) {
                 sendError(sender, "Couldn't reload the plugin, see console logs", true);
                 itemizePlugin.getLogger().log(Level.SEVERE, "Couldn't reload the plugin", e);
@@ -88,127 +120,220 @@ public class ItemizeCommand {
     private Command<CommandSourceStack> itemHelp() {
         return node((_, sender) -> {
             sendInky(sender, "&6&lItem Resolver");
-            sendInky(sender, "&a/itemize item list &7- list registered resolvers&e TODO");
+            sendInky(sender, "&[&a/itemize item list](click:suggest /itemize item list) &7- list registered resolvers");
             sendInky(sender, "&[&a/itemize item get <key> <value>](click:suggest /itemize item get )&7- resolve item");
             sendInky(sender, "&[&a/itemize item give <player> <key> <value>](click:suggest /itemize item give )&7- resolve and give item");
             sendInky(sender, "&[&a/itemize item fill <world> <position> <key> <value>](click:suggest /itemize item fill )&7- fill a block using resolver");
-            sendInky(sender, "&[&a/itemize item put <world> <position> <key> <value>](click:suggest /itemize item put )&7- put an item into a block using resolver");
-            sendInky(sender, "&[&7&o(add \"s\" before action subcommand to disable text output)](hover:text &fE.g. /itemize item sget vanilla diamond");
+            sendInky(sender, "&[&a/itemize item put <world> <position> <slots|add> <key> <value>](click:suggest /itemize item put )&7- put an item into a block using resolver");
+            sendInky(sender, "&[&7&o(add \"s\" before action subcommand to disable text output)](hover:text &fE.g. /itemize item sget vanilla diamond)");
         });
     }
 
-    private RequiredArgumentBuilder<CommandSourceStack, ?> itemArg(String perm, Command<CommandSourceStack> action) {
+    private Command<CommandSourceStack> itemList() {
+        return node((_, sender) -> {
+            var chief = itemizePlugin.items();
+            sendInky(sender, "&6&lItem Resolvers (" + chief.resolversCount() + ")");
+            chief.forEachResolver((key, _) -> sendInky(sender, "&7- &a" + key));
+        });
+    }
+
+    private RequiredArgumentBuilder<CommandSourceStack, ?> itemArg(Command<CommandSourceStack> action) {
         return argument("key", itemKeyArg).then(
-                argument("params", greedyString())
-                        .requires(hasPermission("itemize.command.item." + perm))
-                        .executes(action)
+                argument("params", greedyString()).executes(action)
         );
     }
 
     private Command<CommandSourceStack> itemGet(boolean output) {
         return node((context, sender) -> {
-            Key key = context.getArgument("key", Key.class);
-            if (!itemizePlugin.items().hasResolver(key)) {
-                sendError(sender, "Unable to get item - no resolvers with the key &n" + key, output);
+            if (!(sender instanceof Player player)) {
+                sendError(sender, "Only players can use this command", output);
+                return;
             }
-            ItemStack item = itemizePlugin.items().resolve(key, context.getArgument("params", String.class));
+            Supplier<ItemStack> supplier = resolveItemSupplier(context, sender, output);
+            if (supplier == null) return;
+            ItemStack item = supplier.get();
             if (item == null) {
                 sendError(sender, "Resolver couldn't generate item", output);
-            } else if (sender instanceof Player player) {
-                player.getScheduler().run(itemizePlugin, (_) -> {
-                    player.getInventory().addItem(item);
-                    sendFine(sender, "Gave &{lang:" + item.translationKey() + "} x " + item.getAmount(), output); // TODO Not enough space in inv
-                }, null);
+                return;
             }
+            player.getScheduler().run(itemizePlugin, (_) -> {
+                var leftover = player.getInventory().addItem(item);
+                if (leftover.isEmpty()) {
+                    sendFine(player, "Gave &{lang:" + item.translationKey() + "} x " + item.getAmount(), output);
+                    return;
+                }
+                int remaining = leftover.values().stream().mapToInt(ItemStack::getAmount).sum();
+                int given = item.getAmount() - remaining;
+                if (given > 0) {
+                    sendFine(player, "Gave &{lang:" + item.translationKey() + "} x " + given + " (inventory full, " + remaining + " didn't fit)", output);
+                } else {
+                    sendError(player, "Couldn't give item - inventory is full", output);
+                }
+            }, null);
         });
     }
 
     private RequiredArgumentBuilder<CommandSourceStack, ?> itemGiveArg(boolean output) {
-        return argument("player", players()).then(itemArg("give", itemGive(output)));
+        return argument("player", players()).then(itemArg(itemGive(output)));
     }
 
     private Command<CommandSourceStack> itemGive(boolean output) {
         return node((context, sender) -> {
-            Key key = context.getArgument("key", Key.class);
-            if (!itemizePlugin.items().hasResolver(key)) {
-                sendError(sender, "Unable to get item - no resolvers with the key &n" + key, output);
-                return;
-            }
-            Supplier<ItemStack> supplier = itemizePlugin.items().resolvingSupplier(key, context.getArgument("params", String.class));
-            if (supplier == null) {
-                sendError(sender, "Resolver couldn't generate item", output);
-                return;
-            }
+            Supplier<ItemStack> supplier = resolveItemSupplier(context, sender, output);
+            if (supplier == null) return;
             var players = context.getArgument("player", PlayerSelectorArgumentResolver.class).resolve(context.getSource());
             if (players.isEmpty()) {
                 sendError(sender, "There's no players selected", output);
                 return;
             }
+            AtomicInteger remaining = new AtomicInteger(players.size());
+            AtomicInteger succeeded = new AtomicInteger(0);
+            Runnable reportIfDone = () -> {
+                if (remaining.decrementAndGet() == 0 && succeeded.get() > 0) {
+                    sendFine(sender, "Gave items to " + succeeded.get() + " players", output);
+                }
+            };
             for (Player player : players) {
                 player.getScheduler().run(
                         itemizePlugin,
-                        (task) -> player.getInventory().addItem(supplier.get()), // TODO Handle when not enough space in inv
-                        () -> sendError(sender, "Couldn't give " + player.getName() + " an item - they went offline", output)
+                        (_) -> {
+                            ItemStack item = supplier.get();
+                            if (item != null) {
+                                player.getInventory().addItem(item); // TODO Handle when not enough space in inv
+                                succeeded.incrementAndGet();
+                            } else {
+                                sendError(sender, "Resolver couldn't generate item for " + player.getName(), output);
+                            }
+                            reportIfDone.run();
+                        },
+                        () -> {
+                            sendError(sender, "Couldn't give " + player.getName() + " an item - they went offline", output);
+                            reportIfDone.run();
+                        }
                 );
             }
-            sendFine(sender, "Gave items to " + players.size() + " players", output);
         });
     }
 
     private RequiredArgumentBuilder<CommandSourceStack, ?> itemFillArg(boolean output) {
-        return argument("world", world()).then(argument("position", blockPosition()).then(itemArg("fill", itemFill(output))));
+        return argument("world", world()).then(argument("position", blockPosition()).then(itemArg(itemFill(output))));
     }
 
     private Command<CommandSourceStack> itemFill(boolean output) {
         return node((context, sender) -> {
-            Key key = context.getArgument("key", Key.class);
-            Supplier<ItemStack> supplier = itemizePlugin.items().resolvingSupplier(key, context.getArgument("params", String.class));
-            if (supplier == null) {
-                sendError(sender, "Unable to get item - no resolvers with the key &n" + key, output);
-                return;
-            }
-            World world = context.getArgument("world", World.class);
-            BlockPosition position = context.getArgument("position", BlockPositionResolver.class).resolve(context.getSource());
-            Block block = world.getBlockAt(position.blockX(), position.blockY(), position.blockZ());
-            if (block.getState(false) instanceof InventoryHolder invHolder) {
-                Inventory inv = invHolder.getInventory();
+            Supplier<ItemStack> supplier = resolveItemSupplier(context, sender, output);
+            if (supplier == null) return;
+            withBlockInventory(context, sender, output, inv -> {
                 for (int i = 0; i < inv.getSize(); i++) {
                     inv.setItem(i, supplier.get());
                 }
                 sendFine(sender, "Filled block inventory with items", output);
-            } else {
-                sendError(sender, "Block doesn't have an inventory", output);
-            }
+            });
         });
     }
 
     private RequiredArgumentBuilder<CommandSourceStack, ?> itemPutArg(boolean output) {
-        var putArg = itemArg("put", itemPut(output));
         return argument("world", world()).then(argument("position", blockPosition())
-                .then(argument("slots", integerRange()).then(putArg))
-                .then(argument("slot", integer()).then(putArg))
-                .then(literal("add").then(putArg))
+                .then(argument("slots", integerRange()).then(itemArg(itemPutSlots(output))))
+                .then(literal("add").then(itemArg(itemPutAdd(output))))
         );
     }
 
-    private Command<CommandSourceStack> itemPut(boolean output) {
+    private Command<CommandSourceStack> itemPutSlots(boolean output) {
         return node((context, sender) -> {
-            Key key = context.getArgument("key", Key.class);
-            Supplier<ItemStack> supplier = itemizePlugin.items().resolvingSupplier(key, context.getArgument("params", String.class));
-            if (supplier == null) {
-                sendError(sender, "Unable to get item - no resolvers with the key &n" + key, output);
-                return;
-            }
-            World world = context.getArgument("world", World.class);
-            BlockPosition position = context.getArgument("position", BlockPositionResolver.class).resolve(context.getSource());
-            Block block = world.getBlockAt(position.blockX(), position.blockY(), position.blockZ());
-            if (block.getState(false) instanceof InventoryHolder invHolder) {
-                invHolder.getInventory().addItem(supplier.get());
-                sendFine(sender, "Added item into a block inventory", output);
-            } else {
-                sendError(sender, "Block doesn't have an inventory", output);
-            }
+            Supplier<ItemStack> supplier = resolveItemSupplier(context, sender, output);
+            if (supplier == null) return;
+            Range<Integer> slots = context.getArgument("slots", IntegerRangeProvider.class).range();
+            withBlockInventory(context, sender, output, inv -> {
+                int size = inv.getSize();
+                if (size <= 0) {
+                    sendError(sender, "Block inventory has no slots", output);
+                    return;
+                }
+                Range<Integer> validBounds = Range.closed(0, size - 1);
+                if (!slots.isConnected(validBounds)) {
+                    sendError(sender, "No valid slots in range for inventory of size " + size, output);
+                    return;
+                }
+                ContiguousSet<Integer> targetSlots = ContiguousSet.create(slots.intersection(validBounds), DiscreteDomain.integers());
+                if (targetSlots.isEmpty()) {
+                    sendError(sender, "No valid slots in range for inventory of size " + size, output);
+                    return;
+                }
+                for (int slot : targetSlots) {
+                    inv.setItem(slot, supplier.get());
+                }
+                sendFine(sender, "Put items into " + targetSlots.size() + " slot(s) of block inventory", output);
+            });
         });
+    }
+
+    private Command<CommandSourceStack> itemPutAdd(boolean output) {
+        return node((context, sender) -> {
+            Supplier<ItemStack> supplier = resolveItemSupplier(context, sender, output);
+            if (supplier == null) return;
+            withBlockInventory(context, sender, output, inv -> {
+                ItemStack item = supplier.get();
+                if (item == null) {
+                    sendError(sender, "Resolver couldn't generate item", output);
+                    return;
+                }
+                var leftover = inv.addItem(item);
+                if (leftover.isEmpty()) {
+                    sendFine(sender, "Added item into a block inventory", output);
+                    return;
+                }
+                int remaining = leftover.values().stream().mapToInt(ItemStack::getAmount).sum();
+                int added = item.getAmount() - remaining;
+                if (added > 0) {
+                    sendFine(sender, "Added " + added + " item(s) into a block inventory (" + remaining + " didn't fit)", output);
+                } else {
+                    sendError(sender, "Block inventory is full", output);
+                }
+            });
+        });
+    }
+
+    private @Nullable Supplier<@Nullable ItemStack> resolveItemSupplier(
+            CommandContext<CommandSourceStack> context,
+            CommandSender sender,
+            boolean output
+    ) {
+        Key key = context.getArgument("key", Key.class);
+        if (!itemizePlugin.items().hasResolver(key)) {
+            sendError(sender, "Unable to get item - no resolvers with the key &n" + key, output);
+            return null;
+        }
+        Supplier<ItemStack> supplier = itemizePlugin.items().resolvingSupplier(key, context.getArgument("params", String.class));
+        if (supplier == null || supplier == Resolver.EMPTY_SUPPLIER) {
+            sendError(sender, "Resolver couldn't generate item", output);
+            return null;
+        }
+        return supplier;
+    }
+
+    private void withBlockInventory(
+            CommandContext<CommandSourceStack> context,
+            CommandSender sender,
+            boolean output,
+            Consumer<Inventory> action
+    ) throws CommandSyntaxException {
+        World world = context.getArgument("world", World.class);
+        BlockPosition position = context.getArgument("position", BlockPositionResolver.class).resolve(context.getSource());
+        itemizePlugin.getServer().getRegionScheduler().execute(
+                itemizePlugin,
+                world,
+                position.blockX() >> 4,
+                position.blockZ() >> 4,
+                () -> {
+                    Block block = world.getBlockAt(position.blockX(), position.blockY(), position.blockZ());
+                    if (block.getState(false) instanceof InventoryHolder invHolder) {
+                        action.accept(invHolder.getInventory());
+                    } else {
+                        sendError(sender, "Block doesn't have an inventory", output);
+                    }
+                }
+        );
     }
 
     private static void sendInky(Audience audience, String msg) {
@@ -222,5 +347,4 @@ public class ItemizeCommand {
     private static void sendError(Audience audience, String msg, boolean output) {
         if (output) sendInky(audience, "&cItemize>&r " + msg);
     }
-
 }

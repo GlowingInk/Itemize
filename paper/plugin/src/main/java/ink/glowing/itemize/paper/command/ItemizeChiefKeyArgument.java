@@ -34,12 +34,18 @@ public record ItemizeChiefKeyArgument(@NotNull Supplier<ResolvingChief<?>> chief
     }
 
     @Override
-    public @NotNull <S> CompletableFuture<Suggestions> listSuggestions(@NotNull CommandContext<S> context, @NotNull SuggestionsBuilder builder) {
+    public @NotNull <S> CompletableFuture<Suggestions> listSuggestions(
+            @NotNull CommandContext<S> context,
+            @NotNull SuggestionsBuilder builder
+    ) {
         ResolvingChief<?> chief = chiefSupplier.get();
+        String remaining = builder.getRemainingLowerCase();
         Set<String> addedShort = new HashSet<>(chief.resolversCount());
-        chief.forEachResolver((key, resolver) -> {
-            builder.suggest(key.toString());
-            if (addedShort.add(key.value())) builder.suggest(key.value());
+        chief.forEachResolver((key, _) -> {
+            String fullKey = key.toString();
+            if (fullKey.startsWith(remaining)) builder.suggest(fullKey);
+            String shortKey = key.value();
+            if (addedShort.add(shortKey) && shortKey.startsWith(remaining)) builder.suggest(shortKey);
         });
         return CompletableFuture.completedFuture(builder.build());
     }

@@ -1,6 +1,6 @@
 name: "${plugin-name}"
 version: "${project.version}"
-api-version: "1.21"
+api-version: "26.3"
 main: "ink.glowing.itemize.paper.ItemizePaper"
 loader: "ink.glowing.itemize.paper.ItemizePaperLoader"
 bootstrapper: "ink.glowing.itemize.paper.ItemizePaperBootstrap"
