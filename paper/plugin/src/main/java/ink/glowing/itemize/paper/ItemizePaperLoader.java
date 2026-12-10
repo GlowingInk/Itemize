@@ -16,7 +16,7 @@ public class ItemizePaperLoader implements PluginLoader {
     public void classloader(@NotNull PluginClasspathBuilder classpathBuilder) {
         MavenLibraryResolver resolver = new MavenLibraryResolver();
         resolver.addDependency(new Dependency(
-                new DefaultArtifact("org.spongepowered:configurate-yaml:4.1.2"), null)
+                new DefaultArtifact("org.spongepowered:configurate-yaml:4.2.0"), null)
         );
         resolver.addRepository(new RemoteRepository.Builder(
                 "central", "default", "https://repo1.maven.org/maven2/"

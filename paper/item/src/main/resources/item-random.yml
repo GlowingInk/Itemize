@@ -6,15 +6,13 @@ example-group:
   # All items of the group
   # Items will be chosen randomly by their `weight`. Chance of getting of specific item is weight/total_weight
   # If `weight` is not specified, it will default to 1
-  # `amount` can be specified either as a range from 1, or by a single number
+  # `override-amount` can be specified either as a range, or by a single number
   # If `override-amount` is not specified, original amount will be used instead.
   items:
     # An item using vanilla syntax
     - value: 'itemize:vanilla dirt'
-      override-amount: 1-10
+      override-amount: '1-10'
       weight: 8
     # An item from item-redirects.yml
     - value: 'itemize:redirect cool-item'
-      override-amount: 2
-    # An item from another group
-    - value: 'itemize:random another-group'
+      override-amount: '2'

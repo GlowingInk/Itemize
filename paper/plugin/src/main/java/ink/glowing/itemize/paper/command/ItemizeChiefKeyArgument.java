@@ -9,6 +9,7 @@ import ink.glowing.itemize.ResolvingChief;
 import io.papermc.paper.command.brigadier.argument.ArgumentTypes;
 import io.papermc.paper.command.brigadier.argument.CustomArgumentType;
 import net.kyori.adventure.key.Key;
+import org.intellij.lang.annotations.Subst;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.HashSet;
@@ -23,9 +24,9 @@ public record ItemizeChiefKeyArgument(@NotNull Supplier<ResolvingChief<?>> chief
 
     @Override
     public @NotNull Key convert(@NotNull Key key) {
-        return key.namespace().equals(Key.MINECRAFT_NAMESPACE)
-                ? Itemize.itemizeKey(key.value())
-                : key;
+        if (!key.namespace().equals(Key.MINECRAFT_NAMESPACE)) return key;
+        @Subst("value") String value = key.value();
+        return Itemize.itemizeKey(value);
     }
 
     @Override

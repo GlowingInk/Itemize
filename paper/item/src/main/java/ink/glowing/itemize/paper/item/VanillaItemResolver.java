@@ -35,7 +35,8 @@ public class VanillaItemResolver extends ItemResolver {
     public @Nullable ItemStack resolve(@NotNull String params) {
         Matcher matcher = ITEM_PATTERN.matcher(params);
         if (!matcher.matches()) return null;
-        @Subst("namespace:value") String keyStr = matcher.group(KEY_INDEX);
+        @Subst("value") String keyStr = matcher.group(KEY_INDEX);
+        if (!Key.parseable(keyStr)) return null;
         Material type = Registry.MATERIAL.get(Key.key(keyStr));
         if (type == null || !type.isItem()) return null;
         if (type.isAir()) return ItemStack.empty();

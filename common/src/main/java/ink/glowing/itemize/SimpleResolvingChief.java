@@ -6,8 +6,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.configurate.ConfigurateException;
 
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -15,16 +17,18 @@ import java.util.function.Supplier;
 public class SimpleResolvingChief<T> implements ResolvingChief<T> {
     protected final Map<Key, Resolver<T>> resolversMap;
     protected final Map<String, Key> aliases;
+    protected final List<Resolver<T>> reloadOrder;
 
     public SimpleResolvingChief() {
         this.resolversMap = new ConcurrentHashMap<>();
         this.aliases = new ConcurrentHashMap<>();
+        this.reloadOrder = new CopyOnWriteArrayList<>();
     }
 
     @Override
     public void reload() throws ConfigurateException {
-        for (var entry : resolversMap.entrySet()) {
-            entry.getValue().reload(this);
+        for (Resolver<T> resolver : reloadOrder) {
+            resolver.reload(this);
         }
     }
 
@@ -35,6 +39,7 @@ public class SimpleResolvingChief<T> implements ResolvingChief<T> {
         }
         aliases.put(key.toString(), key);
         aliases.putIfAbsent(key.value(), key);
+        reloadOrder.add(resolver);
         return true;
     }
 

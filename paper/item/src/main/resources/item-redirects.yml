@@ -1,3 +1,5 @@
+# itemize:redirect resolver
+
 cool-item:
   value: 'itemize:vanilla diamond'
-  override-amount: 2
+  override-amount: '2'
