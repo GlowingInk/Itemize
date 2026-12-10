@@ -28,36 +28,34 @@ public final class EssentialsItemResolver extends ItemResolver {
     @Override
     public @Nullable ItemStack resolve(@NotNull String params) {
         try {
-            String[] split = params.split(" ");
+            if (params.isEmpty()) return null;
+            String[] split = params.split(" ", -1);
             ItemStack item = itemDb.get(split[0]);
             if (item == null) {
                 return null;
-            } else if (item.getType().isAir()) {
-                return item; // No reason to parse further
             }
 
             if (split.length == 1) {
+                if (item.getType().isAir()) return item;
                 int defAmount = ess.getSettings().getDefaultStackSize();
                 if (defAmount > 0) item.setAmount(defAmount);
-            } else {
-                int offset = 1;
-                try {
-                    int amount = Integer.parseInt(split[1]);
-                    if (amount > 0) item.setAmount(amount);
-                    offset += 1;
-                } catch (NumberFormatException ignored) { // TODO Probably return null and warn
-                    int defAmount = ess.getSettings().getDefaultStackSize();
-                    if (defAmount > 0) item.setAmount(defAmount);
-                }
-                if (split.length == 2) {
-                    return item;
-                } else  {
-                    MetaItemStack essItem = new MetaItemStack(item);
-                    essItem.parseStringMeta(console, true, split, offset, ess);
-                    return essItem.getItemStack();
-                }
+                return item;
             }
-            return item;
+
+            int amount = Integer.parseInt(split[1]);
+            if (amount <= 0) return null;
+            if (item.getType().isAir()) {
+                return split.length == 2 ? item : null;
+            }
+            item.setAmount(amount);
+
+            if (split.length == 2) {
+                return item;
+            }
+
+            MetaItemStack essItem = new MetaItemStack(item);
+            essItem.parseStringMeta(console, true, split, 2, ess);
+            return essItem.getItemStack();
         } catch (Exception e) {
             return null;
         }
