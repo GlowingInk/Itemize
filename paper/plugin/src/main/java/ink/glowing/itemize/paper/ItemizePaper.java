@@ -28,7 +28,7 @@ import static ink.glowing.itemize.Itemize.itemizeKey;
 import static net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.*;
 
 public class ItemizePaper extends JavaPlugin implements Itemize.Platform {
-    private final Itemize itemize;
+    private final SimpleItemize itemize;
 
     private final ResolvingChief<Component> textChief;
     private final ResolvingChief<ItemStack> itemChief;
@@ -64,6 +64,7 @@ public class ItemizePaper extends JavaPlugin implements Itemize.Platform {
             } catch (ConfigurateException ex) {
                 getLogger().log(Level.SEVERE, "Got an error while performing initial reloading of Itemize", ex);
             }
+            itemize.markReady();
         });
     }
 
@@ -84,8 +85,8 @@ public class ItemizePaper extends JavaPlugin implements Itemize.Platform {
 
     private void registerItemResolvers() {
         this.itemChief.addResolver(new VanillaItemResolver(getServer()));
-        this.itemChief.addResolver(new RandomItemResolver(itemize));
         this.itemChief.addResolver(new RedirectItemResolver(itemize));
+        this.itemChief.addResolver(new RandomItemResolver(itemize));
     }
 
     private void registerExternal() {
@@ -102,6 +103,10 @@ public class ItemizePaper extends JavaPlugin implements Itemize.Platform {
             if (resource) {
                 saveResource(name, false);
             } else {
+                File parent = file.getParentFile();
+                if (parent != null && !parent.exists() && !parent.mkdirs() && !parent.exists()) {
+                    throw new IOException("Failed to create directory: " + parent.getPath());
+                }
                 if (!file.createNewFile() && !file.exists()) {
                     throw new IOException("Failed to create file: " + file.getPath());
                 }

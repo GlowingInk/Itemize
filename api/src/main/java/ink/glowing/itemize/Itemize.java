@@ -10,6 +10,7 @@ import org.spongepowered.configurate.ConfigurateException;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.function.Consumer;
 import java.util.logging.Logger;
 
 /**
@@ -25,6 +26,26 @@ public interface Itemize {
      * The default key when no key is selected
      */
     @NotNull Key DEFAULT_CHIEF_KEY = itemizeKey("default");
+
+    /**
+     * Check whether this {@link Itemize} instance has completed initial setup and reloading.
+     * @return {@code true} if ready for resolving; {@code false} otherwise
+     */
+    boolean isReady();
+
+    /**
+     * Run a callback once this {@link Itemize} instance is ready, or immediately if it is already ready.
+     * @param callback the callback to invoke
+     */
+    void whenReady(@NotNull Consumer<@NotNull Itemize> callback);
+
+    /**
+     * Run a callback once this {@link Itemize} instance is ready, or immediately if it is already ready.
+     * @param callback the callback to invoke
+     */
+    default void whenReady(@NotNull Runnable callback) {
+        whenReady(_ -> callback.run());
+    }
 
     /**
      * Reload all registered {@link ResolvingChief}s

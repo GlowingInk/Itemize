@@ -6,6 +6,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.configurate.ConfigurateException;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -27,9 +28,21 @@ public class SimpleResolvingChief<T> implements ResolvingChief<T> {
 
     @Override
     public void reload() throws ConfigurateException {
+        List<Exception> exceptions = new ArrayList<>();
         for (Resolver<T> resolver : reloadOrder) {
-            resolver.reload(this);
+            try {
+                resolver.reload(this);
+            } catch (Exception ex) {
+                exceptions.add(ex);
+            }
         }
+        if (exceptions.isEmpty()) return;
+        if (exceptions.size() == 1 && exceptions.getFirst() instanceof ConfigurateException ex) {
+            throw ex;
+        }
+        ConfigurateException parentEx = new ConfigurateException("Failed to reload " + exceptions.size() + " resolvers");
+        exceptions.forEach(parentEx::addSuppressed);
+        throw parentEx;
     }
 
     @Override
