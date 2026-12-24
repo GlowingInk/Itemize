@@ -23,23 +23,24 @@ public final class ExecutableItemsItemResolver extends ItemResolver {
         if (split.length > 3 || split[0].isEmpty()) return null;
 
         int amount;
+        Optional<Integer> usage;
         if (split.length >= 2) {
             OptionalInt amountOpt = NumberUtils.parseInt(split[1]);
             if (amountOpt.isEmpty()) return null;
             amount = amountOpt.getAsInt();
             if (amount <= 0) return null;
+
+            if (split.length == 3) {
+                OptionalInt usageOpt = NumberUtils.parseInt(split[2]);
+                if (usageOpt.isEmpty()) return null;
+                int usageVal = usageOpt.getAsInt();
+                if (usageVal < -1) return null;
+                usage = Optional.of(usageVal);
+            } else {
+                usage = Optional.empty();
+            }
         } else {
             amount = 1;
-        }
-
-        Optional<Integer> usage;
-        if (split.length == 3) {
-            OptionalInt usageOpt = NumberUtils.parseInt(split[2]);
-            if (usageOpt.isEmpty()) return null;
-            int usageVal = usageOpt.getAsInt();
-            if (usageVal < -1) return null;
-            usage = Optional.of(usageVal);
-        } else {
             usage = Optional.empty();
         }
 
