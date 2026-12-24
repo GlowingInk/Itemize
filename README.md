@@ -68,6 +68,15 @@ diamond_sword 1 sharpness:5 name:&aBlade
 ```
 Inputs with a non-numeric second token or non-positive amount return `null`, matching Essentials `/item` syntax.
 
+#### `itemize:executableitems`
+Registered automatically when `ExecutableItems` is enabled. Resolves custom items via ExecutableItems' API (`<id> [amount] [usage]`):
+```text
+my_sword
+my_sword 5
+my_sword 1 10
+```
+Non-positive amounts, invalid usage values (below `-1`), extra tokens, or unknown item IDs return `null`.
+
 ### `itemize-api`
 Core interfaces (`Itemize`, `ResolvingChief`, `Resolver`, `KeyedType`, and `Itemize.Platform`) for registering and querying typed resolvers.
 

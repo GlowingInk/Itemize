@@ -4,6 +4,7 @@ import ink.glowing.itemize.Itemize;
 import ink.glowing.itemize.ResolvingChief;
 import ink.glowing.itemize.SimpleItemize;
 import ink.glowing.itemize.paper.external.essentials.EssentialsItemResolver;
+import ink.glowing.itemize.paper.external.executableitems.ExecutableItemsItemResolver;
 import ink.glowing.itemize.paper.item.*;
 import ink.glowing.itemize.text.CatchingTextResolver;
 import ink.glowing.itemize.text.SimpleTextResolver;
@@ -93,6 +94,9 @@ public class ItemizePaper extends JavaPlugin implements Itemize.Platform {
         PluginManager pluginManager = getServer().getPluginManager();
         if (pluginManager.isPluginEnabled("Essentials")) {
             this.itemChief.addResolver(new EssentialsItemResolver(getServer()));
+        }
+        if (pluginManager.isPluginEnabled("ExecutableItems")) {
+            this.itemChief.addResolver(new ExecutableItemsItemResolver());
         }
     }
 

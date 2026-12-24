@@ -11,6 +11,7 @@
   <packaging>pom</packaging>
   <modules>
     <module>essentials</module>
+    <module>executableitems</module>
   </modules>
 
   <artifactId>itemize-paper-external</artifactId>
