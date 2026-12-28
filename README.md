@@ -7,7 +7,7 @@ Java 25 Paper plugin and library for converting `String` data into typed objects
 Itemize runs on Paper 26.3+ servers, providing `/itemize` commands, built-in `ItemStack` and `Component` resolvers, and optional plugin integrations.
 
 #### Commands
-All action subcommands also have a silent `s`-prefixed variant (`sget`, `sgive`, `sfill`, `sput`, `ssave`) that suppresses chat output.
+All action subcommands also have a silent `s`-prefixed variant (`sget`, `sgive`, `sfill`, `sput`, `ssave`, `ssend`, `sbroadcast`) that suppresses chat output.
 ```text
 /itemize item get vanilla diamond
 /itemize item give @a redirect cool-item
@@ -23,6 +23,9 @@ All action subcommands also have a silent `s`-prefixed variant (`sget`, `sgive`,
 - `/itemize item fill <world> <position> <key> <value>` - fill every slot of a block inventory (`itemize.command.item.fill`)
 - `/itemize item put <world> <position> <slots|add> <key> <value>` - place items into a slot range or add them to a block inventory (`itemize.command.item.put`)
 - `/itemize item save <name>` - save the item in your main hand into `item-bukkit.yml` (`itemize.command.item.save`)
+- `/itemize text list` - list registered text resolvers (`itemize.command.text`)
+- `/itemize text send <player> <key> <value>` - resolve and send a message to matching players (`itemize.command.text.send`)
+- `/itemize text broadcast <key> <value>` - resolve and broadcast a message (`itemize.command.text.broadcast`)
 
 #### `itemize:vanilla`
 Resolves vanilla materials, data components, and stack sizes via `<key>[components] [amount]`:

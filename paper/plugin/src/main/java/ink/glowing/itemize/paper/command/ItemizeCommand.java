@@ -22,6 +22,7 @@ import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSele
 import io.papermc.paper.math.BlockPosition;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.Component;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
@@ -56,10 +57,12 @@ import static io.papermc.paper.command.brigadier.argument.ArgumentTypes.*;
 public class ItemizeCommand {
     private final Supplier<ItemizePaper> itemizePlugin;
     private final ItemizeChiefKeyArgument itemKeyArg;
+    private final ItemizeChiefKeyArgument textKeyArg;
 
     public ItemizeCommand(@NotNull Supplier<ItemizePaper> itemizePlugin) {
         this.itemizePlugin = itemizePlugin;
         this.itemKeyArg = new ItemizeChiefKeyArgument(() -> plugin().items());
+        this.textKeyArg = new ItemizeChiefKeyArgument(() -> plugin().texts());
     }
 
     private ItemizePaper plugin() {
@@ -72,11 +75,19 @@ public class ItemizeCommand {
                 .executes(itemHelp())
                 .then(literal("help").executes(itemHelp()))
                 .then(literal("list").executes(itemList()));
-        registerItemAction(itemCmd, "get", isPlayer(), output -> itemArg(itemGet(output)));
-        registerItemAction(itemCmd, "give", this::itemGiveArg);
-        registerItemAction(itemCmd, "fill", this::itemFillArg);
-        registerItemAction(itemCmd, "put", this::itemPutArg);
-        registerItemAction(itemCmd, "save", isPlayer(), this::itemSaveArg);
+        registerAction(itemCmd, "item", "get", isPlayer(), output -> itemArg(itemGet(output)));
+        registerAction(itemCmd, "item", "give", this::itemGiveArg);
+        registerAction(itemCmd, "item", "fill", this::itemFillArg);
+        registerAction(itemCmd, "item", "put", this::itemPutArg);
+        registerAction(itemCmd, "item", "save", isPlayer(), this::itemSaveArg);
+
+        var textCmd = literal("text")
+                .requires(hasPermission("itemize.command.text"))
+                .executes(textHelp())
+                .then(literal("help").executes(textHelp()))
+                .then(literal("list").executes(textList()));
+        registerAction(textCmd, "text", "send", this::textSendArg);
+        registerAction(textCmd, "text", "broadcast", output -> textArg(textBroadcast(output)));
 
         dispatcher.register(literal("itemize")
                 .requires(hasPermission("itemize.command"))
@@ -86,24 +97,27 @@ public class ItemizeCommand {
                         .requires(hasPermission("itemize.command.reload"))
                         .executes(reload()))
                 .then(itemCmd)
+                .then(textCmd)
                 .build());
     }
 
-    private void registerItemAction(
+    private void registerAction(
             LiteralArgumentBuilder<CommandSourceStack> parent,
+            String group,
             String name,
             Function<Boolean, ArgumentBuilder<CommandSourceStack, ?>> argFactory
     ) {
-        registerItemAction(parent, name, null, argFactory);
+        registerAction(parent, group, name, null, argFactory);
     }
 
-    private void registerItemAction(
+    private void registerAction(
             LiteralArgumentBuilder<CommandSourceStack> parent,
+            String group,
             String name,
             @Nullable Predicate<CommandSourceStack> extraRequirement,
             Function<Boolean, ArgumentBuilder<CommandSourceStack, ?>> argFactory
     ) {
-        Predicate<CommandSourceStack> requirement = hasPermission("itemize.command.item." + name);
+        Predicate<CommandSourceStack> requirement = hasPermission("itemize.command." + group + "." + name);
         if (extraRequirement != null) requirement = requirement.and(extraRequirement);
         parent.then(literal(name).requires(requirement).then(argFactory.apply(true)));
         parent.then(literal("s" + name).requires(requirement).then(argFactory.apply(false)));
@@ -113,6 +127,7 @@ public class ItemizeCommand {
         return node((_, sender) -> {
             sendInky(sender, "&6&lItemize " + plugin().getPluginMeta().getVersion());
             sendInky(sender, "&[&a/itemize item](click:suggest /itemize item) &7- item resolver subcommand");
+            sendInky(sender, "&[&a/itemize text](click:suggest /itemize text) &7- text resolver subcommand");
         });
     }
 
@@ -151,7 +166,18 @@ public class ItemizeCommand {
     }
 
     private RequiredArgumentBuilder<CommandSourceStack, ?> itemArg(Command<CommandSourceStack> action) {
-        return argument("key", itemKeyArg).then(
+        return resolverArg(itemKeyArg, action);
+    }
+
+    private RequiredArgumentBuilder<CommandSourceStack, ?> textArg(Command<CommandSourceStack> action) {
+        return resolverArg(textKeyArg, action);
+    }
+
+    private RequiredArgumentBuilder<CommandSourceStack, ?> resolverArg(
+            ItemizeChiefKeyArgument keyArg,
+            Command<CommandSourceStack> action
+    ) {
+        return argument("key", keyArg).then(
                 argument("params", greedyString()).executes(action)
         );
     }
@@ -357,6 +383,72 @@ public class ItemizeCommand {
                 }
             }, null);
         });
+    }
+
+    private Command<CommandSourceStack> textHelp() {
+        return node((_, sender) -> {
+            sendInky(sender, "&6&lText Resolver");
+            sendInky(sender, "&[&a/itemize text list](click:suggest /itemize text list) &7- list registered resolvers");
+            sendInky(sender, "&[&a/itemize text send <player> <key> <value>](click:suggest /itemize text send )&7- resolve and send message");
+            sendInky(sender, "&[&a/itemize text broadcast <key> <value>](click:suggest /itemize text broadcast )&7- resolve and broadcast message");
+            sendInky(sender, "&[&7&o(add \"s\" before action subcommand to disable text output)](hover:text &fE.g. /itemize text ssend @p minimessage <red>Hi)");
+        });
+    }
+
+    private Command<CommandSourceStack> textList() {
+        return node((_, sender) -> {
+            var chief = plugin().texts();
+            sendInky(sender, "&6&lText Resolvers (" + chief.resolversCount() + ")");
+            chief.forEachResolver((key, _) -> sendInky(sender, "&7- &a" + key));
+        });
+    }
+
+    private RequiredArgumentBuilder<CommandSourceStack, ?> textSendArg(boolean output) {
+        return argument("player", players()).then(textArg(textSend(output)));
+    }
+
+    private Command<CommandSourceStack> textSend(boolean output) {
+        return node((context, sender) -> {
+            Component message = resolveText(context, sender, output);
+            if (message == null) return;
+            var players = context.getArgument("player", PlayerSelectorArgumentResolver.class).resolve(context.getSource());
+            if (players.isEmpty()) {
+                sendError(sender, "There's no players selected", output);
+                return;
+            }
+            for (Player player : players) {
+                player.sendMessage(message);
+            }
+            sendFine(sender, "Sent message to " + players.size() + " player(s)", output);
+        });
+    }
+
+    private Command<CommandSourceStack> textBroadcast(boolean output) {
+        return node((context, sender) -> {
+            Component message = resolveText(context, sender, output);
+            if (message == null) return;
+            plugin().getServer().broadcast(message);
+            sendFine(sender, "Broadcasted message", output);
+        });
+    }
+
+    private @Nullable Component resolveText(
+            CommandContext<CommandSourceStack> context,
+            CommandSender sender,
+            boolean output
+    ) {
+        ItemizePaper plugin = plugin();
+        Key key = context.getArgument("key", Key.class);
+        if (!plugin.texts().hasResolver(key)) {
+            sendError(sender, "Unable to get text - no resolvers with the key &n" + key, output);
+            return null;
+        }
+        Component text = plugin.texts().resolve(key, context.getArgument("params", String.class));
+        if (text == null) {
+            sendError(sender, "Resolver couldn't generate text", output);
+            return null;
+        }
+        return text;
     }
 
     private @Nullable BukkitItemResolver getBukkitResolver() {
