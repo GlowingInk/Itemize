@@ -7,7 +7,7 @@ Java 25 Paper plugin and library for converting `String` data into typed objects
 Itemize runs on Paper 26.3+ servers, providing `/itemize` commands, built-in `ItemStack` and `Component` resolvers, and optional plugin integrations.
 
 #### Commands
-All action subcommands also have a silent `s`-prefixed variant (`sget`, `sgive`, `sfill`, `sput`, `ssave`, `ssend`, `sbroadcast`) that suppresses chat output.
+All action subcommands also have a silent `s`-prefixed variant (`sget`, `sgive`, `sdrop`, `sndrop`, `sfill`, `sput`, `ssave`, `ssend`, `sbroadcast`) that suppresses chat output.
 Resolver `<value>` arguments tab-complete known keys for resolvers implementing `Resolver.WithKeys` (all built-in item resolvers do).
 ```text
 /itemize item get vanilla diamond
@@ -21,6 +21,8 @@ Resolver `<value>` arguments tab-complete known keys for resolvers implementing 
 - `/itemize item list` - list registered item resolvers (`itemize.command.item`)
 - `/itemize item get <key> <value>` - resolve and give an item to yourself (`itemize.command.item.get`)
 - `/itemize item give <player> <key> <value>` - resolve and give items to matching players (`itemize.command.item.give`)
+- `/itemize item drop <world> <position> <key> <value>` - resolve and drop an item at a location (`itemize.command.item.drop`)
+- `/itemize item ndrop <world> <position> <key> <value>` - resolve and drop an item naturally at a location (`itemize.command.item.ndrop`)
 - `/itemize item fill <world> <position> <key> <value>` - fill every slot of a block inventory (`itemize.command.item.fill`)
 - `/itemize item put <world> <position> <slots|add> <key> <value>` - place items into a slot range or add them to a block inventory (`itemize.command.item.put`)
 - `/itemize item save <name>` - save the item in your main hand into `item-bukkit.yml` (`itemize.command.item.save`)

@@ -19,11 +19,14 @@ import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import io.papermc.paper.command.brigadier.argument.range.IntegerRangeProvider;
 import io.papermc.paper.command.brigadier.argument.resolvers.BlockPositionResolver;
+import io.papermc.paper.command.brigadier.argument.resolvers.FinePositionResolver;
 import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSelectorArgumentResolver;
 import io.papermc.paper.math.BlockPosition;
+import io.papermc.paper.math.FinePosition;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
+import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
@@ -79,6 +82,8 @@ public class ItemizeCommand {
                 .then(literal("list").executes(itemList()));
         registerAction(itemCmd, "item", "get", isPlayer(), output -> itemArg(itemGet(output)));
         registerAction(itemCmd, "item", "give", this::itemGiveArg);
+        registerAction(itemCmd, "item", "drop", output -> itemDropArg(output, false));
+        registerAction(itemCmd, "item", "ndrop", output -> itemDropArg(output, true));
         registerAction(itemCmd, "item", "fill", this::itemFillArg);
         registerAction(itemCmd, "item", "put", this::itemPutArg);
         registerAction(itemCmd, "item", "save", isPlayer(), this::itemSaveArg);
@@ -148,13 +153,15 @@ public class ItemizeCommand {
 
     private Command<CommandSourceStack> itemHelp() {
         return node((_, sender) -> {
-            sendInky(sender, "&6&lItem Resolver");
-            sendInky(sender, "&[&a/itemize item list](click:suggest /itemize item list) &7- list registered resolvers");
-            sendInky(sender, "&[&a/itemize item get <key> <value>](click:suggest /itemize item get )&7- resolve item");
-            sendInky(sender, "&[&a/itemize item give <player> <key> <value>](click:suggest /itemize item give )&7- resolve and give item");
-            sendInky(sender, "&[&a/itemize item fill <world> <position> <key> <value>](click:suggest /itemize item fill )&7- fill a block using resolver");
-            sendInky(sender, "&[&a/itemize item put <world> <position> <slots|add> <key> <value>](click:suggest /itemize item put )&7- put an item into a block using resolver");
-            sendInky(sender, "&[&a/itemize item save <name>](click:suggest /itemize item save )&7- save held item to item-bukkit.yml");
+            sendInky(sender, "&6&lItem Resolver &7(/itemize item ...)");
+            sendInky(sender, "  &[&alist](click:suggest /itemize item list) &7- list registered resolvers");
+            sendInky(sender, "  &[&aget <key> <value>](click:suggest /itemize item get ) &7- resolve item");
+            sendInky(sender, "  &[&agive <player> <key> <value>](click:suggest /itemize item give ) &7- resolve and give item");
+            sendInky(sender, "  &[&adrop <world> <position> <key> <value>](click:suggest /itemize item drop ) &7- resolve and drop item");
+            sendInky(sender, "  &[&androp <world> <position> <key> <value>](click:suggest /itemize item ndrop ) &7- resolve and drop item naturally");
+            sendInky(sender, "  &[&afill <world> <position> <key> <value>](click:suggest /itemize item fill ) &7- fill a block using resolver");
+            sendInky(sender, "  &[&aput <world> <position> <slots|add> <key> <value>](click:suggest /itemize item put ) &7- put an item into a block using resolver");
+            sendInky(sender, "  &[&asave <name>](click:suggest /itemize item save ) &7- save held item to item-bukkit.yml");
             sendInky(sender, "&[&7&o(add \"s\" before action subcommand to disable text output)](hover:text &fE.g. /itemize item sget vanilla diamond)");
         });
     }
@@ -262,6 +269,42 @@ public class ItemizeCommand {
                         }
                 );
             }
+        });
+    }
+
+    private RequiredArgumentBuilder<CommandSourceStack, ?> itemDropArg(boolean output, boolean natural) {
+        return argument("world", world()).then(
+                argument("position", finePosition()).then(itemArg(itemDrop(output, natural)))
+        );
+    }
+
+    private Command<CommandSourceStack> itemDrop(boolean output, boolean natural) {
+        return node((context, sender) -> {
+            Supplier<ItemStack> supplier = resolveItemSupplier(context, sender, output);
+            if (supplier == null) return;
+            ItemizePaper plugin = plugin();
+            World world = context.getArgument("world", World.class);
+            FinePosition position = context.getArgument("position", FinePositionResolver.class).resolve(context.getSource());
+            plugin.getServer().getRegionScheduler().execute(
+                    plugin,
+                    world,
+                    position.blockX() >> 4,
+                    position.blockZ() >> 4,
+                    () -> {
+                        ItemStack item = supplier.get();
+                        if (item == null || item.isEmpty()) {
+                            sendError(sender, "Resolver couldn't generate item", output);
+                            return;
+                        }
+                        Location location = position.toLocation(world);
+                        if (natural) {
+                            world.dropItemNaturally(location, item);
+                        } else {
+                            world.dropItem(location, item);
+                        }
+                        sendFine(sender, "Dropped &{lang:" + item.translationKey() + "} x " + item.getAmount(), output);
+                    }
+            );
         });
     }
 
@@ -394,10 +437,10 @@ public class ItemizeCommand {
 
     private Command<CommandSourceStack> textHelp() {
         return node((_, sender) -> {
-            sendInky(sender, "&6&lText Resolver");
-            sendInky(sender, "&[&a/itemize text list](click:suggest /itemize text list) &7- list registered resolvers");
-            sendInky(sender, "&[&a/itemize text send <player> <key> <value>](click:suggest /itemize text send )&7- resolve and send message");
-            sendInky(sender, "&[&a/itemize text broadcast <key> <value>](click:suggest /itemize text broadcast )&7- resolve and broadcast message");
+            sendInky(sender, "&6&lText Resolver &7(/itemize text ...)");
+            sendInky(sender, "  &[&alist](click:suggest /itemize text list) &7- list registered resolvers");
+            sendInky(sender, "  &[&asend <player> <key> <value>](click:suggest /itemize text send ) &7- resolve and send message");
+            sendInky(sender, "  &[&abroadcast <key> <value>](click:suggest /itemize text broadcast ) &7- resolve and broadcast message");
             sendInky(sender, "&[&7&o(add \"s\" before action subcommand to disable text output)](hover:text &fE.g. /itemize text ssend @p minimessage <red>Hi)");
         });
     }
