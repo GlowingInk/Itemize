@@ -2,18 +2,28 @@ package ink.glowing.itemize.paper.external.executableitems;
 
 import com.ssomar.score.api.executableitems.ExecutableItemsAPI;
 import ink.glowing.itemize.Itemize;
+import ink.glowing.itemize.Resolver;
 import ink.glowing.itemize.paper.item.ItemResolver;
 import ink.glowing.utils.num.NumberUtils;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 
-public final class ExecutableItemsItemResolver extends ItemResolver {
+public final class ExecutableItemsItemResolver extends ItemResolver implements Resolver.WithKeys {
     public ExecutableItemsItemResolver() {
         super(Itemize.itemizeKey("executableitems"));
+    }
+
+    @Override
+    public @NotNull Collection<String> keys() {
+        if (!ExecutableItemsAPI.isEnabled()) return List.of();
+        var manager = ExecutableItemsAPI.getExecutableItemsManager();
+        return manager.isLoaded() ? manager.getExecutableItemIdsList() : List.of();
     }
 
     @Override

@@ -18,7 +18,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
 
-public class BukkitItemResolver extends ItemResolver {
+public class BukkitItemResolver extends ItemResolver implements Resolver.WithKeys {
     private static final String CFG_FILE = "item-bukkit.yml";
 
     private final Itemize itemize;
@@ -50,11 +50,12 @@ public class BukkitItemResolver extends ItemResolver {
     }
 
     @Override
-    public @NotNull Supplier<@Nullable ItemStack> asSuppler(@NotNull String params) {
+    public @NotNull Supplier<@Nullable ItemStack> asSupplier(@NotNull String params) {
         ItemStack item = items.get(params);
         return item != null ? item::clone : Resolver.emptySupplier();
     }
 
+    @Override
     public @NotNull Set<String> keys() {
         return items.keySet();
     }

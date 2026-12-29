@@ -1,18 +1,32 @@
 package ink.glowing.itemize.paper.item;
 
 import ink.glowing.itemize.Itemize;
+import ink.glowing.itemize.Resolver;
 import ink.glowing.utils.num.NumberUtils;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.OptionalInt;
 
-public class MaterialItemResolver extends ItemResolver {
+public class MaterialItemResolver extends ItemResolver implements Resolver.WithKeys {
+    private final List<String> keys;
+
     public MaterialItemResolver() {
         super(Itemize.itemizeKey("material"));
+        this.keys = Arrays.stream(Material.values())
+                .filter(m -> m.isItem() && !m.isLegacy())
+                .map(m -> m.name().toLowerCase(Locale.ROOT))
+                .toList();
+    }
+
+    @Override
+    public @NotNull List<String> keys() {
+        return keys;
     }
 
     @Override

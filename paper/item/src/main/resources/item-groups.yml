@@ -1,0 +1,22 @@
+# itemize:group resolver
+# An entry with `value` (and no `items`) acts as a redirect; an entry with `items` acts as a weighted random group.
+# `override-amount` can be specified either as a range (`min-max`) or a single number.
+# Set `cache: true` to resolve the target once on reload instead of on every call.
+
+cool-item:
+  value: 'itemize:vanilla diamond'
+  override-amount: '2'
+
+example-group:
+  # Weight of getting nothing
+  air-weight: 5
+  # Items are chosen randomly by their `weight` (chance = weight / total_weight).
+  # If `weight` is not specified, it defaults to 1.
+  items:
+    # An item using vanilla syntax
+    - value: 'itemize:vanilla dirt'
+      override-amount: '1-10'
+      weight: 8
+    # An item referencing another group in this file
+    - value: 'itemize:group cool-item'
+      override-amount: '2'

@@ -8,10 +8,11 @@ Itemize runs on Paper 26.3+ servers, providing `/itemize` commands, built-in `It
 
 #### Commands
 All action subcommands also have a silent `s`-prefixed variant (`sget`, `sgive`, `sfill`, `sput`, `ssave`, `ssend`, `sbroadcast`) that suppresses chat output.
+Resolver `<value>` arguments tab-complete known keys for resolvers implementing `Resolver.WithKeys` (all built-in item resolvers do).
 ```text
 /itemize item get vanilla diamond
-/itemize item give @a redirect cool-item
-/itemize item put world 0 64 0 0..8 random example-group
+/itemize item give @a group cool-item
+/itemize item put world 0 64 0 0..8 group example-group
 /itemize item save my-sword
 ```
 
@@ -39,28 +40,24 @@ Non-item materials and non-positive amounts return `null`; air resolves to `Item
 #### `itemize:bukkit` (`item-bukkit.yml`)
 Stores and resolves `ItemStack` entries serialized using Bukkit's `YamlConfiguration` format. Items can be saved directly in-game via `/itemize item save <name>` (supporting dot-separated sections) and immediately resolved via `itemize:bukkit <name>`.
 
-#### `itemize:redirect` (`item-redirects.yml`)
-Defines named aliases pointing to other item resolvers, with an optional fixed or ranged `override-amount` (`min-max`):
+#### `itemize:group` (`item-groups.yml`)
+Defines named item redirects and weighted random item groups in a single file. An entry with `value` (and no `items`) acts as a redirect; an entry with non-empty `items` acts as a weighted random group with optional `air-weight` (chance to resolve to `null`) and per-item `weight` (defaults to `1`). Both forms support fixed or ranged `override-amount` (`min-max`) and `cache` (defaults to `false`; when `true`, resolves the target once on reload instead of on every call):
 ```yaml
 cool-item:
   value: 'itemize:vanilla diamond'
   override-amount: '2'
-```
-Forward references between entries are resolved automatically, and cyclic or invalid targets are skipped with a warning.
+  cache: true
 
-#### `itemize:random` (`item-random.yml`)
-Defines weighted random item groups with optional `air-weight` (chance to resolve to `null`), per-item `weight` (defaults to `1`), and fixed or ranged `override-amount`:
-```yaml
 example-group:
   air-weight: 5
   items:
     - value: 'itemize:vanilla dirt'
       override-amount: '1-10'
       weight: 8
-    - value: 'itemize:redirect cool-item'
+    - value: 'itemize:group cool-item'
       override-amount: '2'
 ```
-Calling `resolvingSupplier("random", "example-group")` returns a supplier that rolls a fresh item on every `.get()` call.
+Forward references between entries are resolved automatically, and cyclic or invalid targets are skipped with a warning. Calling `resolvingSupplier("group", "example-group")` returns a supplier that rolls a fresh item on every `.get()` call.
 
 #### `itemize:essentials`
 Registered automatically when `Essentials` is enabled. Resolves items via EssentialsX's `ItemDb` and `MetaItemStack`:
@@ -81,7 +78,7 @@ my_sword 1 10
 Non-positive amounts, invalid usage values (below `-1`), extra tokens, or unknown item IDs return `null`.
 
 ### `itemize-api`
-Core interfaces (`Itemize`, `ResolvingChief`, `Resolver`, `KeyedType`, and `Itemize.Platform`) for registering and querying typed resolvers.
+Core interfaces (`Itemize`, `ResolvingChief`, `Resolver`, `Resolver.WithKeys`, `KeyedType`, and `Itemize.Platform`) for registering and querying typed resolvers.
 
 On Paper, the active `Itemize` instance is registered in Bukkit's `ServicesManager`.
 ```java
@@ -90,7 +87,7 @@ Itemize itemize = Bukkit.getServicesManager().load(Itemize.class);
 itemize.whenReady(api -> {
     ResolvingChief<ItemStack> items = api.getChief(ItemStack.class);
     ItemStack sword = items.resolve("vanilla diamond_sword[enchantments={sharpness:5}] 1");
-    Supplier<ItemStack> drop = items.resolvingSupplier("random", "example-group");
+    Supplier<ItemStack> drop = items.resolvingSupplier("group", "example-group");
 });
 ```
 Custom resolvers can be registered during `onLoad` or `onEnable` before the initial `reload()` and readiness callbacks run:
@@ -98,6 +95,7 @@ Custom resolvers can be registered during `onLoad` or `onEnable` before the init
 ResolvingChief<ItemStack> items = itemize.getChief(ItemStack.class);
 items.addResolver(Key.key("myplugin", "custom"), params -> buildCustomItem(params));
 ```
+Resolvers that can enumerate accepted parameter keys can additionally implement `Resolver.WithKeys` to provide suggestions in `/itemize` commands.
 
 ### `itemize-common`
 Default thread-safe implementations and Adventure text resolvers built on top of `itemize-api`.

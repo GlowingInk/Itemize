@@ -9,6 +9,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import ink.glowing.itemize.Itemize;
 import ink.glowing.itemize.Resolver;
 import ink.glowing.itemize.paper.ItemizePaper;
@@ -36,6 +37,7 @@ import org.jetbrains.annotations.Nullable;
 import org.spongepowered.configurate.ConfigurateException;
 
 import java.io.IOException;
+import java.util.Collection;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -178,7 +180,15 @@ public class ItemizeCommand {
             Command<CommandSourceStack> action
     ) {
         return argument("key", keyArg).then(
-                argument("params", greedyString()).executes(action)
+                argument("params", greedyString())
+                        .suggests((context, builder) -> {
+                            Key key = context.getArgument("key", Key.class);
+                            if (keyArg.chiefSupplier().get().getResolver(key) instanceof Resolver.WithKeys withKeys) {
+                                suggestKeys(withKeys.keys(), builder);
+                            }
+                            return builder.buildFuture();
+                        })
+                        .executes(action)
         );
     }
 
@@ -339,10 +349,7 @@ public class ItemizeCommand {
                 .suggests((_, builder) -> {
                     BukkitItemResolver resolver = getBukkitResolver();
                     if (resolver != null) {
-                        String remaining = builder.getRemainingLowerCase();
-                        for (String key : resolver.keys()) {
-                            if (key.toLowerCase(Locale.ROOT).startsWith(remaining)) builder.suggest(key);
-                        }
+                        suggestKeys(resolver.keys(), builder);
                     }
                     return builder.buildFuture();
                 })
@@ -469,7 +476,7 @@ public class ItemizeCommand {
             return null;
         }
         Supplier<ItemStack> supplier = plugin.items().resolvingSupplier(key, context.getArgument("params", String.class));
-        if (supplier == null || supplier == Resolver.EMPTY_SUPPLIER) {
+        if (supplier == null) {
             sendError(sender, "Resolver couldn't generate item", output);
             return null;
         }
@@ -499,6 +506,13 @@ public class ItemizeCommand {
                     }
                 }
         );
+    }
+
+    private static void suggestKeys(Collection<String> keys, SuggestionsBuilder builder) {
+        String remaining = builder.getRemainingLowerCase();
+        for (String key : keys) {
+            if (key.toLowerCase(Locale.ROOT).startsWith(remaining)) builder.suggest(key);
+        }
     }
 
     private static void sendInky(Audience audience, String msg) {

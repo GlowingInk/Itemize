@@ -4,6 +4,8 @@ import com.earth2me.essentials.CommandSource;
 import com.earth2me.essentials.Essentials;
 import com.earth2me.essentials.MetaItemStack;
 import ink.glowing.itemize.Itemize;
+import ink.glowing.itemize.Resolver;
+import ink.glowing.itemize.ResolvingChief;
 import ink.glowing.itemize.paper.item.ItemResolver;
 import ink.glowing.utils.num.NumberUtils;
 import net.ess3.api.IItemDb;
@@ -12,18 +14,35 @@ import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.Objects;
 
-public final class EssentialsItemResolver extends ItemResolver {
+public final class EssentialsItemResolver extends ItemResolver implements Resolver.WithKeys {
     private final Essentials ess;
     private final IItemDb itemDb;
     private final CommandSource console;
+    private volatile List<String> keys;
 
     public EssentialsItemResolver(@NotNull Server server) {
         super(Itemize.itemizeKey("essentials"));
         this.ess = (Essentials) Objects.requireNonNull(server.getPluginManager().getPlugin("Essentials"));
         this.itemDb = ess.getItemDb();
         this.console = new CommandSource(ess, server.getConsoleSender());
+        this.keys = collectKeys();
+    }
+
+    @Override
+    public void reload(@NotNull ResolvingChief<ItemStack> chief) {
+        this.keys = collectKeys();
+    }
+
+    @Override
+    public @NotNull List<String> keys() {
+        return keys;
+    }
+
+    private List<String> collectKeys() {
+        return itemDb.isReady() ? List.copyOf(itemDb.listNames()) : List.of();
     }
 
     @Override

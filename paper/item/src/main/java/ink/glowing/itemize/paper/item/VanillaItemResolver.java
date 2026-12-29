@@ -1,6 +1,8 @@
 package ink.glowing.itemize.paper.item;
 
 import ink.glowing.itemize.Itemize;
+import ink.glowing.itemize.Resolver;
+import ink.glowing.itemize.ResolvingChief;
 import net.kyori.adventure.key.Key;
 import org.bukkit.Material;
 import org.bukkit.Registry;
@@ -10,10 +12,11 @@ import org.intellij.lang.annotations.Subst;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-public class VanillaItemResolver extends ItemResolver {
+public class VanillaItemResolver extends ItemResolver implements Resolver.WithKeys {
     private static final int KEY_INDEX = 1;
     private static final int PARAMS_INDEX = 2;
     private static final int AMOUNT_INDEX = 3;
@@ -25,10 +28,29 @@ public class VanillaItemResolver extends ItemResolver {
     );
 
     private final Server server;
+    private volatile List<String> keys;
 
     public VanillaItemResolver(@NotNull Server server) {
         super(Itemize.itemizeKey("vanilla"));
         this.server = server;
+        this.keys = collectKeys();
+    }
+
+    @Override
+    public void reload(@NotNull ResolvingChief<ItemStack> chief) {
+        this.keys = collectKeys();
+    }
+
+    @Override
+    public @NotNull List<String> keys() {
+        return keys;
+    }
+
+    private static List<String> collectKeys() {
+        return Registry.MATERIAL.stream()
+                .filter(Material::isItem)
+                .map(m -> m.key().value())
+                .toList();
     }
 
     @Override

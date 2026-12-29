@@ -4,6 +4,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.configurate.ConfigurateException;
 
+import java.util.Collection;
 import java.util.function.Supplier;
 
 /**
@@ -38,7 +39,7 @@ public interface Resolver<T> {
      * @param params the parameters
      * @return the generating {@link Supplier<T>}
      */
-    default @NotNull Supplier<@Nullable T> asSuppler(@NotNull String params) {
+    default @NotNull Supplier<@Nullable T> asSupplier(@NotNull String params) {
         return () -> resolve(params);
     }
 
@@ -49,5 +50,16 @@ public interface Resolver<T> {
     @SuppressWarnings("unchecked")
     static <T> @NotNull Supplier<@Nullable T> emptySupplier() {
         return (Supplier<T>) EMPTY_SUPPLIER;
+    }
+
+    /**
+     * A {@link Resolver} that can enumerate known parameter keys it accepts.
+     */
+    interface WithKeys {
+        /**
+         * Return known parameter keys accepted by this resolver.
+         * @return known keys
+         */
+        @NotNull Collection<String> keys();
     }
 }

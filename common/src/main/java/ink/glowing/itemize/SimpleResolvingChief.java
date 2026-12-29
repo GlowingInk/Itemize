@@ -121,7 +121,7 @@ public class SimpleResolvingChief<T> implements ResolvingChief<T> {
     }
 
     private @Nullable Supplier<@Nullable T> resolvingSupplier(@Nullable Resolver<T> resolver, @NotNull String params) {
-        return resolver != null ? resolver.asSuppler(params) : null;
+        return resolver != null ? resolver.asSupplier(params) : null;
     }
 
     @Override
